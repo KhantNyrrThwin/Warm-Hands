@@ -26,6 +26,8 @@ from sign_app.features import CLIP_SECONDS, FEATURE_SIZE
 from sign_app.myanmar_grammar import correct_myanmar as correct_labels
 from sign_app.landmarks import LandmarkTracker
 from sign_app.live import LiveTranslator
+from sign_app.msl77_live import Msl77Live, Msl77Model
+from msl77_signs import MODEL_PATH as MSL77_PATH, RECORD_SECONDS as MSL77_SECONDS
 from sign_app.phrase import recognize_phrase, split_gloss
 from sign_app.setup_assets import ensure_assets
 
@@ -42,6 +44,10 @@ _lock = threading.Lock()
 _tracker: LandmarkTracker | None = None
 _load_error = ""
 _classifiers: dict[str, SignClassifier] = {}
+_msl77: Msl77Model | None = None
+# Myanmar uses the trained 79-sign model (models/msl77_model.pt) when it exists.
+# Set WH_LEGACY_MODEL=1 to go back to the old five-sign checkpoint.
+USE_MSL77 = os.environ.get("WH_LEGACY_MODEL") != "1"
 MAX_INFER_FRAMES = 24
 
 
@@ -71,6 +77,38 @@ def _startup() -> None:
 @app.on_event("startup")
 def on_startup() -> None:
     _startup()
+
+
+def _wants_msl77(language: str) -> bool:
+    return USE_MSL77 and language == "myanmar" and MSL77_PATH.exists()
+
+
+def _require_msl77() -> tuple[LandmarkTracker, Msl77Model]:
+    global _msl77
+    if _load_error or _tracker is None:
+        raise HTTPException(status_code=503, detail=_load_error or "Camera tracker is not ready.")
+    with _lock:
+        if _msl77 is None:
+            try:
+                _msl77 = Msl77Model(MSL77_PATH)
+            except Exception as exc:  # noqa: BLE001
+                raise HTTPException(status_code=503, detail=f"Could not load {MSL77_PATH.name}: {exc}") from exc
+    return _tracker, _msl77
+
+
+def _msl77_step(session: Msl77Live, data: bytes) -> dict:
+    tracker = _tracker
+    if tracker is None:
+        raise RuntimeError("Camera tracker is not ready.")
+    rgb = _decode_image(data)
+    if rgb is None:
+        return session.snapshot(hands=False)
+    rgb = _shrink(rgb, 480)
+    if not rgb.flags["C_CONTIGUOUS"]:
+        rgb = np.ascontiguousarray(rgb)
+    with _lock:
+        track = tracker.process(rgb)
+    return session.step(track.features, bool(track.left_hand), bool(track.right_hand))
 
 
 def _require_ready(language: str = "myanmar") -> tuple[LandmarkTracker, SignClassifier]:
@@ -110,6 +148,9 @@ def _live_step(session: LiveTranslator, data: bytes) -> dict:
 @app.websocket("/api/live")
 async def live(socket: WebSocket, language: str = "myanmar") -> None:
     await socket.accept()
+    if _wants_msl77(language):
+        await _live_msl77(socket)
+        return
     try:
         _, classifier = _require_ready(language)
     except HTTPException as exc:
@@ -141,6 +182,47 @@ async def live(socket: WebSocket, language: str = "myanmar") -> None:
                 continue
             try:
                 payload = await asyncio.to_thread(_live_step, session, data)
+            except Exception as exc:  # noqa: BLE001
+                payload = {**session.snapshot(hands=False), "error": str(exc)}
+            await socket.send_json(payload)
+            if payload.get("completed"):
+                return
+    except WebSocketDisconnect:
+        return
+
+
+async def _live_msl77(socket: WebSocket) -> None:
+    try:
+        _, model = _require_msl77()
+    except HTTPException as exc:
+        await socket.send_json({"error": exc.detail})
+        await socket.close()
+        return
+    session = Msl77Live(model)
+    try:
+        while True:
+            try:
+                message = await asyncio.wait_for(socket.receive(), timeout=0.5)
+            except asyncio.TimeoutError:
+                payload = await asyncio.to_thread(session.check_idle)
+                await socket.send_json(payload)
+                if payload["completed"]:
+                    return
+                continue
+            if message.get("type") == "websocket.disconnect":
+                break
+            text = message.get("text")
+            if text == "reset":
+                await socket.send_json(session.reset())
+                continue
+            if text == "complete":
+                await socket.send_json(await asyncio.to_thread(session.complete))
+                return
+            data = message.get("bytes")
+            if not data:
+                continue
+            try:
+                payload = await asyncio.to_thread(_msl77_step, session, data)
             except Exception as exc:  # noqa: BLE001
                 payload = {**session.snapshot(hands=False), "error": str(exc)}
             await socket.send_json(payload)
@@ -246,6 +328,13 @@ async def room(socket: WebSocket, code: str, role: str = "doctor") -> None:
 
 @app.get("/api/health")
 def health(language: str = "myanmar") -> dict:
+    if _wants_msl77(language):
+        try:
+            _, model = _require_msl77()
+            return {"ok": True, "clip_seconds": MSL77_SECONDS, "language": language, "model": model.path.name,
+                    "is_msl": True, "glosses": model.labels, "metrics": model.metrics, "error": None}
+        except HTTPException as exc:
+            return {"ok": False, "clip_seconds": MSL77_SECONDS, "language": language, "error": exc.detail}
     try:
         _, classifier = _require_ready(language)
         return {"ok": True, "clip_seconds": CLIP_SECONDS, "language": language,

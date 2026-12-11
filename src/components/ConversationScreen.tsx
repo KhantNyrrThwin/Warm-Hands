@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import MessageBubble, { Avatar } from './MessageBubble'
 import Notification from './Notification'
 import DemoSignCapture from './DemoSignCapture'
+import SignCapture from './SignCapture'
 import { DOCTOR_LINES, patientLine } from '../demo/script'
 import StatusPill, { type Tone } from './StatusPill'
 import { CameraIcon, HandIcon, MicIcon, SendIcon } from './icons'
@@ -18,9 +19,12 @@ import {
 } from '../api/conversation'
 import { translateTextToSigns } from '../api/translation'
 import { useSpeechInput, type MicStatus } from '../hooks/useSpeechInput'
-import type { CameraStatus, RecognizerStatus } from '../hooks/useSignCapture'
+import { useSignCapture, type CameraStatus, type RecognizerStatus } from '../hooks/useSignCapture'
 
 type Props = { role: Role; code: string; onLeave: () => void }
+
+/** `?demo` in the URL switches the patient camera to the scripted clinic conversation. */
+const DEMO_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo')
 
 const LINK: Record<LinkStatus, [string, Tone]> = {
   online: ['ချိတ်ဆက်ပြီး', 'ok'],
@@ -176,7 +180,9 @@ export default function ConversationScreen({ role, code, onLeave }: Props) {
 
       {role === 'doctor'
         ? <DoctorComposer onSend={send} onNotice={setNotice} next={messages.filter((m) => m.from === 'doctor').length} />
-        : <PatientComposer onSend={(text) => void send(text, 'sign')} sent={messages.filter((m) => m.from === 'patient').length} />}
+        : (DEMO_MODE
+          ? <DemoPatientComposer onSend={(text) => void send(text, 'sign')} sent={messages.filter((m) => m.from === 'patient').length} />
+          : <PatientComposer onSend={(text) => void send(text, 'sign')} onNotice={setNotice} />)}
     </div>
   )
 }
@@ -311,8 +317,46 @@ function DoctorComposer({ onSend, onNotice, next }: { onSend: (text: string, sou
   )
 }
 
-// ---- Patient: sign to the camera (DEMO: scripted, word by word) ------------------------
-function PatientComposer({ onSend, sent }: { onSend: (text: string) => void; sent: number }) {
+// ---- Patient: sign to the camera, recognised by the trained MSL model --------------
+function PatientComposer({ onSend, onNotice }: { onSend: (text: string) => void; onNotice: (text: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const capture = useSignCapture('myanmar', onNotice)
+  useEffect(() => { publishDeviceStatus({ camera: capture.camera, recognizer: capture.recognizer }) }, [capture.camera, capture.recognizer])
+
+  const begin = async () => {
+    setOpen(true)
+    if (!(await capture.start())) setOpen(false)
+  }
+  const close = () => {
+    capture.cancel()
+    setOpen(false)
+  }
+
+  return (
+    <div className="border-t border-orange-100 bg-white px-3 pb-3 pt-3 sm:px-4">
+      <button
+        type="button"
+        onClick={() => void begin()}
+        disabled={open}
+        className="flex min-h-16 w-full cursor-pointer items-center justify-center gap-4 rounded-full bg-[#ff7a00] px-6 text-2xl font-bold text-white shadow-lg hover:bg-[#e66f00] active:scale-[.98] disabled:opacity-60"
+      >
+        <span className="grid h-11 w-11 place-items-center rounded-full bg-white/20"><CameraIcon className="h-7 w-7" /></span>
+        လက်ဟန်ဖြင့် ပြောရန်
+      </button>
+      {open && (
+        <SignCapture
+          capture={capture}
+          onSend={(text) => { onSend(text); close() }}
+          onRetry={() => void begin()}
+          onClose={close}
+        />
+      )}
+    </div>
+  )
+}
+
+// ---- Patient (video recording only, open the app with ?demo): scripted, word by word --
+function DemoPatientComposer({ onSend, sent }: { onSend: (text: string) => void; sent: number }) {
   const [open, setOpen] = useState(false)
   useEffect(() => { publishDeviceStatus({ camera: open ? 'on' : 'off', recognizer: 'ready' }) }, [open])
 

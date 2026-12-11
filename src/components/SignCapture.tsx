@@ -14,7 +14,7 @@ type Props = {
 
 /** Full-screen camera view where the patient signs a message in MSL. */
 export default function SignCapture({ capture, onSend, onRetry, onClose }: Props) {
-  const { videoRef, camera, sentence, hands, signNumber, remaining, completed } = capture
+  const { videoRef, camera, sentence, latest, hands, signNumber, remaining, completed } = capture
   const reviewing = completed
 
   return (
@@ -55,7 +55,14 @@ export default function SignCapture({ capture, onSend, onRetry, onClose }: Props
               )}
             </>
           ) : (
-            <p className="text-3xl font-bold leading-snug text-white drop-shadow" aria-live="polite">{sentence || 'လက်ဟန်ပြပါ'}</p>
+            <>
+              {latest && (
+                <p className={`mx-auto mb-2 w-fit rounded-full px-4 py-1 text-lg font-bold shadow ${latest === '?' ? 'bg-white/90 text-gray-800' : 'bg-[#ff7a00] text-white'}`} role="status">
+                  {latest === '?' ? 'မသေချာပါ — ထပ်ပြပါ' : `✓ ${latest}`}
+                </p>
+              )}
+              <p className="text-3xl font-bold leading-snug text-white drop-shadow" aria-live="polite">{sentence || 'လက်ဟန်ပြပါ'}</p>
+            </>
           )}
         </div>
       </div>

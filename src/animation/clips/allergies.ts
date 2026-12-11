@@ -12,7 +12,6 @@ import {
   createSignAnimation,
   REST_LEFT,
   REST_RIGHT,
-  type ArmPose,
   type SignPose,
 } from '../armPlayback'
 import { HAND_SHAPES } from '../handArticulation'

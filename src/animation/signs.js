@@ -3,36 +3,35 @@ import { HAND_SHAPES } from './handArticulation';
 import { MINGALARBAR_DURATION, createMingalarbarAnimation } from './mingalarbar';
 import { createSickAnimation, SICK_DURATION } from './sick';
 import { createIAnimation, I_DURATION } from './i';
-import { createHeadacheAnimation, HEADACHE_DURATION } from './headache';
+import { createHeadacheAnimation, HEADACHE_DURATION } from './clips/headache';
 import { createDemoSignLibrary, DEMO_DURATIONS, DEMO_SIGN_IDS } from './demoSigns';
 import { createRecordedSignLibrary, RECORDED_DURATIONS, RECORDED_SIGN_IDS } from './clips/recorded.generated';
-import { ALLERGIES_DURATION, createAllergiesAnimation } from './clips/allergies'
-import { AIDS_DURATION, createAidsAnimation } from './clips/aids'
-import { ASTHMA_DURATION, createAsthmaAnimation } from './clips/asthma'
-import { AVOID_DURATION, createAvoidAnimation } from './clips/avoid'
-import { BITTER_DURATION, createBitterAnimation } from './clips/bitter'
-import { BRAIN_DURATION, createBrainAnimation } from './clips/brain'
-import { CHOLERA_DURATION, createCholeraAnimation } from './clips/cholera'
-import { createDiseaseAnimation, DISEASE_DURATION } from './clips/disease'
-import { createHaveAnimation, HAVE_DURATION } from './clips/have'
-import { createHaveQuestionAnimation, HAVE_QUESTION_DURATION } from './clips/have_question'
-import { createHeartAnimation, HEART_DURATION } from './clips/heart'
-import { createKyatAnimation, KYAT_DURATION } from './clips/kyat'
-import { createLargeIntestineAnimation, LARGE_INTESTINE_DURATION } from './clips/large_intestine'
-import { createLiverAnimation, LIVER_DURATION } from './clips/liver'
-import { createLungsAnimation, LUNGS_DURATION } from './clips/lungs'
-import { createManyAnimation, MANY_DURATION } from './clips/many'
-import { createMuscleAnimation, MUSCLE_DURATION } from './clips/muscle'
-import { createNotHaveAnimation, NOT_HAVE_DURATION } from './clips/not_have'
-import { createOilyAnimation, OILY_DURATION } from './clips/oily'
-import { createSaltyAnimation, SALTY_DURATION } from './clips/salty'
-import { createSmallIntestineAnimation, SMALL_INTESTINE_DURATION } from './clips/small_intestine'
-import { createSpicyAnimation, SPICY_DURATION } from './clips/spicy'
-import { createSweetAnimation, SWEET_DURATION } from './clips/sweet'
-import { createThroatAnimation, THROAT_DURATION } from './clips/throat'
-import { createWeightAnimation, WEIGHT_DURATION } from './clips/weight'
-import { createWhoAnimation, WHO_DURATION } from './clips/who'
-
+import { ALLERGIES_DURATION, createAllergiesAnimation } from './clips/allergies';
+import { AIDS_DURATION, createAidsAnimation } from './clips/aids';
+import { ASTHMA_DURATION, createAsthmaAnimation } from './clips/asthma';
+import { AVOID_DURATION, createAvoidAnimation } from './clips/avoid';
+import { BITTER_DURATION, createBitterAnimation } from './clips/bitter';
+import { BRAIN_DURATION, createBrainAnimation } from './clips/brain';
+import { CHOLERA_DURATION, createCholeraAnimation } from './clips/cholera';
+import { createDiseaseAnimation, DISEASE_DURATION } from './clips/disease';
+import { createHaveAnimation, HAVE_DURATION } from './clips/have';
+import { createHaveQuestionAnimation, HAVE_QUESTION_DURATION } from './clips/have_question';
+import { createHeartAnimation, HEART_DURATION } from './clips/heart';
+import { createKyatAnimation, KYAT_DURATION } from './clips/kyat';
+import { createLargeIntestineAnimation, LARGE_INTESTINE_DURATION } from './clips/large_intestine';
+import { createLiverAnimation, LIVER_DURATION } from './clips/liver';
+import { createLungsAnimation, LUNGS_DURATION } from './clips/lungs';
+import { createManyAnimation, MANY_DURATION } from './clips/many';
+import { createMuscleAnimation, MUSCLE_DURATION } from './clips/muscle';
+import { createNotHaveAnimation, NOT_HAVE_DURATION } from './clips/not_have';
+import { createOilyAnimation, OILY_DURATION } from './clips/oily';
+import { createSaltyAnimation, SALTY_DURATION } from './clips/salty';
+import { createSmallIntestineAnimation, SMALL_INTESTINE_DURATION } from './clips/small_intestine';
+import { createSpicyAnimation, SPICY_DURATION } from './clips/spicy';
+import { createSweetAnimation, SWEET_DURATION } from './clips/sweet';
+import { createThroatAnimation, THROAT_DURATION } from './clips/throat';
+import { createWeightAnimation, WEIGHT_DURATION } from './clips/weight';
+import { createWhoAnimation, WHO_DURATION } from './clips/who';
 export const ANIMATED_SIGN_IDS = ['hello', 'thank_you', 'please', 'help', 'medicine', 'sick', 'i', 'headache', 'allergies', 'have_question', 'have', 'not_have', 'avoid', 'oily', 'many', 'salty', 'bitter', 'sweet', 'spicy', 'disease', 'lungs', 'heart', 'aids', 'cholera', 'asthma', 'brain', 'throat', 'muscle', 'liver', 'small_intestine', 'large_intestine', 'weight', 'who', 'kyat', ...DEMO_SIGN_IDS, ...RECORDED_SIGN_IDS];
 const L = REST_LEFT;
 const R = REST_RIGHT;

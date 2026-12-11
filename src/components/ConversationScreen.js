@@ -3,12 +3,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import MessageBubble, { Avatar } from './MessageBubble';
 import Notification from './Notification';
 import DemoSignCapture from './DemoSignCapture';
+import SignCapture from './SignCapture';
 import { DOCTOR_LINES, patientLine } from '../demo/script';
-import StatusPill, {} from './StatusPill';
+import StatusPill from './StatusPill';
 import { CameraIcon, HandIcon, MicIcon, SendIcon } from './icons';
 import { getJoinAddresses, joinRoom, SENDER, newMessageId, } from '../api/conversation';
 import { translateTextToSigns } from '../api/translation';
 import { useSpeechInput } from '../hooks/useSpeechInput';
+import { useSignCapture } from '../hooks/useSignCapture';
+/** `?demo` in the URL switches the patient camera to the scripted clinic conversation. */
+const DEMO_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo');
 const LINK = {
     online: ['ချိတ်ဆက်ပြီး', 'ok'],
     connecting: ['ချိတ်ဆက်နေသည်…', 'busy'],
@@ -103,7 +107,9 @@ export default function ConversationScreen({ role, code, onLeave }) {
                                 ? 'ဆရာဝန်၏ စကားကို လက်ဟန်ဖြင့် ပြပေးပါမည်။ သင်ပြောလိုလျှင် အောက်ရှိ ခလုတ်ကို နှိပ်ပါ။'
                                 : 'လူနာ ဝင်ရောက်ပြီးပါပြီ။ စာရိုက်ပါ သို့မဟုတ် မိုက်ကိုနှိပ်ပြီး ပြောပါ။'] })), _jsx("ol", { "aria-live": "polite", "aria-relevant": "additions", "aria-label": "\u1019\u1000\u103A\u1006\u1031\u1037\u1001\u103B\u103A\u1019\u103B\u102C\u1038", children: messages.map((message, index) => (_jsx(MessageBubble, { message: message, viewer: role, delivered: delivered.has(message.id), groupStart: messages[index - 1]?.from !== message.from, groupEnd: messages[index + 1]?.from !== message.from }, message.id))) })] }), role === 'doctor'
                 ? _jsx(DoctorComposer, { onSend: send, onNotice: setNotice, next: messages.filter((m) => m.from === 'doctor').length })
-                : _jsx(PatientComposer, { onSend: (text) => void send(text, 'sign'), sent: messages.filter((m) => m.from === 'patient').length })] }));
+                : (DEMO_MODE
+                    ? _jsx(DemoPatientComposer, { onSend: (text) => void send(text, 'sign'), sent: messages.filter((m) => m.from === 'patient').length })
+                    : _jsx(PatientComposer, { onSend: (text) => void send(text, 'sign'), onNotice: setNotice }))] }));
 }
 let deviceStatus = { mic: 'ready', camera: 'off', recognizer: 'unknown' };
 const listeners = new Set();
@@ -166,8 +172,24 @@ function DoctorComposer({ onSend, onNotice, next }) {
                                     ? 'bg-red-500 text-white'
                                     : 'text-[#c25e00] hover:bg-orange-100'}`, children: listening ? (_jsx("span", { className: "h-4 w-4 rounded-sm bg-white", "aria-hidden": "true" })) : (_jsx(MicIcon, { className: "h-7 w-7" })) })] }), _jsx("button", { type: "submit", disabled: !text.trim(), "aria-label": "\u1015\u102D\u102F\u1037\u101B\u1014\u103A", className: "grid h-14 w-14 shrink-0 cursor-pointer place-items-center rounded-full bg-[#ff7a00] text-white shadow-md hover:bg-[#e66f00] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50", children: _jsx(SendIcon, { className: "h-6 w-6 -translate-x-px translate-y-px" }) })] })] }));
 }
-// ---- Patient: sign to the camera (DEMO: scripted, word by word) ------------------------
-function PatientComposer({ onSend, sent }) {
+// ---- Patient: sign to the camera, recognised by the trained MSL model --------------
+function PatientComposer({ onSend, onNotice }) {
+    const [open, setOpen] = useState(false);
+    const capture = useSignCapture('myanmar', onNotice);
+    useEffect(() => { publishDeviceStatus({ camera: capture.camera, recognizer: capture.recognizer }); }, [capture.camera, capture.recognizer]);
+    const begin = async () => {
+        setOpen(true);
+        if (!(await capture.start()))
+            setOpen(false);
+    };
+    const close = () => {
+        capture.cancel();
+        setOpen(false);
+    };
+    return (_jsxs("div", { className: "border-t border-orange-100 bg-white px-3 pb-3 pt-3 sm:px-4", children: [_jsxs("button", { type: "button", onClick: () => void begin(), disabled: open, className: "flex min-h-16 w-full cursor-pointer items-center justify-center gap-4 rounded-full bg-[#ff7a00] px-6 text-2xl font-bold text-white shadow-lg hover:bg-[#e66f00] active:scale-[.98] disabled:opacity-60", children: [_jsx("span", { className: "grid h-11 w-11 place-items-center rounded-full bg-white/20", children: _jsx(CameraIcon, { className: "h-7 w-7" }) }), "\u101C\u1000\u103A\u101F\u1014\u103A\u1016\u103C\u1004\u1037\u103A \u1015\u103C\u1031\u102C\u101B\u1014\u103A"] }), open && (_jsx(SignCapture, { capture: capture, onSend: (text) => { onSend(text); close(); }, onRetry: () => void begin(), onClose: close }))] }));
+}
+// ---- Patient (video recording only, open the app with ?demo): scripted, word by word --
+function DemoPatientComposer({ onSend, sent }) {
     const [open, setOpen] = useState(false);
     useEffect(() => { publishDeviceStatus({ camera: open ? 'on' : 'off', recognizer: 'ready' }); }, [open]);
     return (_jsxs("div", { className: "border-t border-orange-100 bg-white px-3 pb-3 pt-3 sm:px-4", children: [_jsxs("button", { type: "button", onClick: () => setOpen(true), disabled: open, className: "flex min-h-16 w-full cursor-pointer items-center justify-center gap-4 rounded-full bg-[#ff7a00] px-6 text-2xl font-bold text-white shadow-lg hover:bg-[#e66f00] active:scale-[.98] disabled:opacity-60", children: [_jsx("span", { className: "grid h-11 w-11 place-items-center rounded-full bg-white/20", children: _jsx(CameraIcon, { className: "h-7 w-7" }) }), "\u101C\u1000\u103A\u101F\u1014\u103A\u1016\u103C\u1004\u1037\u103A \u1015\u103C\u1031\u102C\u101B\u1014\u103A"] }), open && (_jsx(DemoSignCapture, { line: patientLine(sent), onSend: (text) => { onSend(text); setOpen(false); }, onClose: () => setOpen(false) }, sent))] }));
