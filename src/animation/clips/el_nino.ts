@@ -1,61 +1,53 @@
 import type { Object3D } from 'three'
 import type { SignPose } from '../armPlayback'
-import { arm, createDemoClip, one, OPEN, rest, SPREAD, type BodyKey } from './shared'
-import { CLAW, FLAT } from './shapes'
-import { turnBetween } from './turn'
+import { arm, createDemoClip, one, OPEN, rest, type BodyKey } from './shared'
+import { FLAT } from './shapes'
 
 /**
  * အယ်လ်နီညို / El Niño
- * 1. A flat hand, palm down, held level just under the lips, slides a little across.
- * 2. The other hand is held up in front of the chest; the open signing hand
- *    moves across toward it.
- * 3. Body turned about 30° to the right: the hand at the side of the forehead
- *    wipes off outward and down (wiping away the heat).
- * Signed with the LEFT hand, like the book picture.
+ * The PMT recordings and book picture use the signer's right hand
+ * (the viewer's left, which is the avatar's hand.L bone).
  */
 export const EL_NINO_DURATION = 5.0
 
-const UNDER_LIPS = arm([-.55, 4.6, .8], [1, 0, -.05], [0, -1, 0], FLAT, [-1.3, 3.8, .4])
-const UNDER_LIPS_ACROSS = arm([-.45, 4.6, .8], [1, 0, -.05], [0, -1, 0], FLAT, [-1.3, 3.8, .4])
+const UNDER_LIPS = arm([-.5, 4.48, .91], [.97, .22, .03], [.22, -.86, -.45], FLAT, [-1.27, 3.55, .24])
 
-/** Other hand held up in front of the chest, fingers loosely bent, palm in. */
-const HELD = arm([.35, 3.6, .72], [0, 1, .1], [-1, 0, 0], CLAW, [1.2, 2.9, .3])
-/** Open signing hand, palm out, starting out at the side... */
-const ACROSS_START = arm([-.8, 3.55, .7], [0, 1, .05], [0, 0, 1], SPREAD, [-1.4, 2.9, .2])
-/** ...and arriving beside the held hand. */
-const ACROSS_END = arm([-.15, 3.6, .78], [0, 1, .05], [.3, 0, .95], OPEN, [-1.2, 2.9, .3])
+// Both hands open diagonally at the chest. The signing hand crosses in front.
+const LOWER_TO_CHEST = arm([-.64, 4.05, .86], [.9, .4, .14], [.29, -.64, -.72], OPEN, [-1.3, 3.21, .19])
+const SUPPORT_LIFT = arm([.81, 2.84, .24], [-.88, -.08, .46], [-.18, -.96, -.18], OPEN, [1.21, 2.82, .1])
+const CHEST_START = arm([-.77, 3.68, .8], [.82, .49, .2], [.37, -.25, -.9], OPEN, [-1.3, 2.96, .17])
+const SUPPORT_START = arm([.45, 3.22, .48], [-.57, .8, .18], [-.23, .07, -.97], OPEN, [1.21, 2.82, .1])
+const CHEST_CROSS = arm([-.27, 3.7, .93], [.73, .66, .18], [.28, .02, -.96], OPEN, [-1.17, 2.9, .2])
+const SUPPORT_CROSS = arm([.23, 3.52, .55], [-.58, .81, .14], [-.22, .08, -.97], OPEN, [1.15, 2.77, .12])
 
-/**
- * Fingers against the temple at the side of the forehead. (The arm cannot
- * reach the middle of this character's large forehead, so the wipe starts
- * at the temple, the highest point the hand reaches.)
- */
-const FOREHEAD = arm([-1.1, 5.0, .5], [.5, .85, 0], [1, -.5, 0], FLAT, [-1.75, 4.1, .1])
-const WIPE_MID = arm([-1.28, 4.85, .65], [.4, .9, .15], [.5, 0, -.85], FLAT, [-1.8, 3.9, .15])
-/** Wiped off, out and down. */
-const WIPE_END = arm([-1.35, 4.5, .7], [.2, .95, .2], [-.4, 0, -.92], FLAT, [-1.8, 3.6, .1])
+const LIFT_TO_FOREHEAD = arm([-.63, 4.35, .88], [.65, .75, .07], [.25, .01, -.97], FLAT, [-1.37, 3.49, .24])
+const SUPPORT_LOWER = arm([.7, 2.98, .28], [-.88, .08, .45], [-.18, -.96, -.18], OPEN, [1.21, 2.82, .1])
+const FOREHEAD = arm([-.93, 5.02, .76], [.57, .81, -.09], [.25, -.05, -.97], FLAT, [-1.55, 4.04, .28])
+const WIPE_END = arm([-1.30, 4.63, .79], [.36, .91, .17], [.22, -.04, -.97], FLAT, [-1.66, 3.64, .22])
+const LOWER_TO_REST = arm([-1.34, 3.62, .41], [.88, .08, .45], [.18, -.96, -.18], OPEN, [-1.39, 3.24, .13])
 
 const elNino: SignPose[] = [
   rest(0), rest(.15),
-  one(.6, UNDER_LIPS),
-  one(.85, UNDER_LIPS),
-  one(1.15, UNDER_LIPS_ACROSS),
-  one(1.35, UNDER_LIPS_ACROSS),
-  { time: 1.8, left: ACROSS_START, right: HELD },
-  { time: 1.95, left: ACROSS_START, right: HELD },
-  { time: 2.4, left: ACROSS_END, right: HELD },
-  { time: 2.65, left: ACROSS_END, right: HELD },
-  one(3.25, FOREHEAD),
-  one(3.45, FOREHEAD),
-  one(3.75, WIPE_MID),
+  one(.6, UNDER_LIPS), one(1.32, UNDER_LIPS),
+  one(1.59, LOWER_TO_CHEST, SUPPORT_LIFT),
+  one(1.87, CHEST_START, SUPPORT_START),
+  one(2.48, CHEST_CROSS, SUPPORT_CROSS),
+  one(2.74, CHEST_CROSS, SUPPORT_CROSS),
+  one(3.05, LIFT_TO_FOREHEAD, SUPPORT_LOWER),
+  one(3.35, FOREHEAD), one(3.51, FOREHEAD),
   one(4.0, WIPE_END),
-  one(4.3, WIPE_END),
+  one(4.2, WIPE_END),
+  one(4.59, LOWER_TO_REST),
   rest(EL_NINO_DURATION),
 ]
 
 const EL_NINO_BODY: BodyKey[] = [
   { time: 0 },
-  ...turnBetween(30, 2.7, 3.2, 4.35, 4.9),
+  { time: 2.74 },
+  { time: 3.35, turn: .15, headTurn: .35, nod: .08, shrug: .28 },
+  { time: 3.51, turn: .15, headTurn: .35, nod: .08, shrug: .28 },
+  { time: 4.0, turn: .15, headTurn: .35, nod: .08 },
+  { time: 4.2, turn: .15, headTurn: .35, nod: .08 },
   { time: EL_NINO_DURATION },
 ]
 

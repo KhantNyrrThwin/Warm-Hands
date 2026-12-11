@@ -3,7 +3,8 @@
 The camera stream is cut into rounds of RECORD_SECONDS (5 s, the same length
 as every training sample). Each round is preprocessed exactly like
 build_dataset.py (short hand dropouts filled, nearest-frame resampling to 60
-frames on the 5-second grid) and classified once by train_model.SignNet.
+frames on the 5-second grid). A steady sign can be confirmed before the
+deadline, while other signs use the full round.
 A round in which no hand is seen ends the sentence.
 
 The WebSocket protocol (snapshot fields) matches sign_app.live.LiveTranslator,
@@ -11,7 +12,6 @@ so the React client works with either model.
 """
 from __future__ import annotations
 
-import re
 import threading
 import time
 from pathlib import Path
@@ -19,18 +19,17 @@ from pathlib import Path
 import numpy as np
 
 from build_dataset import MAX_GAP, fill_gaps, resample
-from msl77_signs import MODEL_PATH, RECORD_SECONDS, SIGN_BY_ID, TARGET_FRAMES
+from msl77_signs import MODEL_PATH, RECORD_SECONDS, TARGET_FRAMES
+from sign_app.myanmar_grammar import compose_clinic_sentence, myanmar_word
+from sign_app.static_confirmation import StaticConfirmation
 
 # A round needs hands in at least this share of frames to count as a sign.
 MIN_HAND_RATIO = 0.25
 # Below this softmax probability the round is shown as "not sure" and not added.
 MIN_CONFIDENCE = 0.40
 MAX_SIGNS = 7
-
-
-def myanmar_word(sign_id: str) -> str:
-    """Myanmar text of a sign without English hints, e.g. "သွား (go)" -> "သွား"."""
-    return re.sub(r"\s*\(.*?\)\s*", "", SIGN_BY_ID[sign_id]["my"]).strip()
+EARLY_STATIC_SIGNS = {"i", "fever", "fine"}
+EARLY_CONFIDENCE = .88
 
 
 class Msl77Model:
@@ -82,24 +81,20 @@ class Msl77Live:
         self.latest = ""
         self.confidence = 0.0
         self.top: list[dict] = []
+        self.early = StaticConfirmation(EARLY_STATIC_SIGNS, EARLY_CONFIDENCE)
         return self.snapshot(hands=False)
 
     @property
     def sentence(self) -> str:
-        return " ".join(myanmar_word(label) for label in self.labels)
+        return compose_clinic_sentence(self.labels)
 
-    def commit_round(self) -> bool:
-        """Classify the finished round. False when it held no signing at all."""
-        frames, self.frames = self.frames, []
-        if not frames:
-            return False
-        hand_ratio = float(np.mean([left or right for _t, _f, left, right in frames]))
-        if hand_ratio < MIN_HAND_RATIO:
-            return False
-        sample = prepare_round(frames)
-        if sample is None:
-            return False
-        ranked = self.model.classify(*sample, top_k=3)
+    def _rank_round(self) -> list[tuple[str, float]]:
+        if not self.frames or np.mean([left or right for _, _, left, right in self.frames]) < MIN_HAND_RATIO:
+            return []
+        sample = prepare_round(self.frames)
+        return self.model.classify(*sample, top_k=3) if sample is not None else []
+
+    def _apply_prediction(self, ranked: list[tuple[str, float]]) -> None:
         self.top = [{"id": sign_id, "text": myanmar_word(sign_id), "confidence": round(conf, 3)} for sign_id, conf in ranked]
         sign_id, conf = ranked[0]
         self.confidence = conf
@@ -108,12 +103,31 @@ class Msl77Live:
             self.latest = myanmar_word(sign_id)
         else:
             self.latest = "?"
-        return True
+
+    def commit_round(self) -> bool:
+        """Classify the finished round. False when it held no usable signing."""
+        ranked = self._rank_round()
+        self.frames.clear()
+        if ranked:
+            self._apply_prediction(ranked)
+        return bool(ranked)
 
     def complete(self) -> dict:
         if not self.completed:
             self.commit_round()
         self.completed = True
+        return self.snapshot(hands=False)
+
+    def undo_last(self) -> dict:
+        if self.labels:
+            self.labels.pop()
+            self.frames.clear()
+            self.early.start_round()
+            self.window_started = self.clock()
+            self.sign_number = len(self.labels) + 1
+            self.latest = myanmar_word(self.labels[-1]) if self.labels else ""
+            self.confidence = 0.0
+            self.top = []
         return self.snapshot(hands=False)
 
     def check_idle(self) -> dict:
@@ -124,13 +138,30 @@ class Msl77Live:
                 # A round with no hands after at least one sign ends the sentence.
                 self.completed = True
             self.window_started = self.clock()
+            self.early.start_round()
         return self.snapshot(hands=False)
 
     def step(self, features: np.ndarray, left: bool, right: bool) -> dict:
         self.check_idle()
         if self.completed:
             return self.snapshot(hands=False)
-        self.frames.append((self.clock() - self.window_started, np.asarray(features, dtype=np.float32), left, right))
+        now = self.clock()
+        features = np.asarray(features, dtype=np.float32)
+        waiting = self.early.held is not None
+        if self.early.observe(now, features, (left, right)):
+            if waiting:
+                self.window_started = now
+            elapsed = now - self.window_started
+            self.frames.append((elapsed, features, left, right))
+            if self.early.ready(now, elapsed):
+                ranked = self._rank_round()
+                if ranked and self.early.confirm(*ranked[0]):
+                    self._apply_prediction(ranked)
+                    self.frames.clear()
+                    self.sign_number += 1
+                    self.window_started = now
+                elif not ranked:
+                    self.early.candidate = None
         return self.snapshot(hands=left or right)
 
     def snapshot(self, hands: bool) -> dict:
@@ -142,6 +173,8 @@ class Msl77Live:
             "confidence": self.confidence,
             "top": self.top,
             "signs": list(self.labels),
+            "can_undo": bool(self.labels),
+            "waiting_for_next_pose": self.early.held is not None and not self.completed,
             "hands": hands,
             "buffered": len(self.frames),
             "completed": self.completed,

@@ -26,11 +26,15 @@ function App() {
     const [role, setRole] = useState(() => readUrl().role);
     const [room, setRoom] = useState(() => readUrl().room);
     useEffect(() => {
-        const params = new URLSearchParams();
+        const params = new URLSearchParams(window.location.search);
         if (role)
             params.set('role', role);
+        else
+            params.delete('role');
         if (role && room)
             params.set('room', room);
+        else
+            params.delete('room');
         const query = params.toString();
         window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
     }, [role, room]);

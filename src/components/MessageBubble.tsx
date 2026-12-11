@@ -1,3 +1,4 @@
+import { ANIMATED_SIGN_IDS } from '../animation/signs'
 import { SENDER, type ChatMessage, type Role } from '../api/conversation'
 import SignGif from './SignGif'
 import { DoctorIcon, PatientIcon } from './icons'
@@ -31,7 +32,8 @@ export function Avatar({ role, className = 'h-10 w-10' }: { role: Role; classNam
 export default function MessageBubble({ message, viewer, delivered, groupEnd, groupStart }: Props) {
   const mine = message.from === viewer
   const showText = true
-  const showSign = true
+  const signs = message.signs.filter((sign) => ANIMATED_SIGN_IDS.includes(sign))
+  const showSign = signs.length > 0
   const who = mine ? 'သင်' : SENDER[message.from]
 
   const meta = (
@@ -60,7 +62,7 @@ export default function MessageBubble({ message, viewer, delivered, groupEnd, gr
         )}
 
         {showSign && (
-          <SignGif signs={message.signs} label={`${who}၏ လက်ဟန်`} className="w-52 sm:w-60" />
+          <SignGif signs={signs} label={`${who}၏ လက်ဟန်`} className="w-52 sm:w-60" />
         )}
 
         {showText ? (

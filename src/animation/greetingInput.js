@@ -24,9 +24,6 @@ const SIGN_TEXT = {
     headache: ['ခေါင်းကိုက်', 'ခေါင်းကိုက်ပါ', 'headache'],
     i: ['ကျွန်တော်', 'ကျွန်ုပ်', 'ကျွန်မ', 'i'],
     hello: ['မင်္ဂလာပါ', 'hello', 'mingalarbar'],
-    thank_you: ['ကျေးဇူးတင်ပါတယ်', 'thank you', 'thank_you'],
-    please: ['ကျေးဇူးပြု', 'please'],
-    help: ['ကူညီပါ', 'help'],
     medicine: ['ဆေး', 'medicine'],
     sick: ['နေမကောင်း', 'နေမကောင်းပါ', 'အဖျား', 'ဖျား', 'sick', 'fever'],
     what_happened: ['ဘာဖြစ်လို့လဲ', 'ဘာဖြစ်လဲ', 'what happened'],
@@ -49,7 +46,7 @@ const SIGN_TEXT = {
     hour: ['နာရီ', 'hour', 'hours', 'clock', "o'clock"],
     tomorrow: ['မနက်ဖြန်', 'tomorrow'],
     day_after_tomorrow: ['သန်ဘက်ခါ', 'day after tomorrow', 'the day after tomorrow'],
-    meet: ['တွေ့', 'meet', 'see'],
+    meet: ['တွေ့မည်', 'တွေ့', 'meet', 'see'],
     go: ['သွား', 'go'],
     father: ['အဖေ', 'father', 'dad'],
     mother: ['အမေ', 'mother', 'mom'],
@@ -106,14 +103,10 @@ export function matchSign(text) {
     return null;
 }
 const ANIMATED = new Set(ANIMATED_SIGN_IDS);
-const REQUESTS = new Set(['help', 'eat', 'drink']);
 const GLOSSES = [
     { id: 'hello', my: 'မင်္ဂလာပါ', en: 'Hello', forms: ['မင်္ဂလာပါ', 'hello', 'mingalarbar'] },
     { id: 'i', my: 'ကျွန်ုပ်', en: 'I', forms: ['ကျွန်ုပ်', 'ကျွန်တော်', 'ကျွန်မ', 'i'] },
     { id: 'headache', my: 'ခေါင်းကိုက်ပါ', en: 'Headache', forms: ['ခေါင်းကိုက်', 'headache'] },
-    { id: 'thank_you', my: 'ကျေးဇူးတင်ပါတယ်', en: 'Thank you', forms: ['ကျေးဇူးတင်ပါတယ်', 'ကျေးဇူးတင်', 'thank you', 'thank_you', 'thanks'] },
-    { id: 'please', my: 'ကျေးဇူးပြု', en: 'Please', forms: ['ကျေးဇူးပြု', 'please'] },
-    { id: 'help', my: 'ကူညီပါ', en: 'Help', forms: ['ကူညီ', 'help'] },
     { id: 'medicine', my: 'ဆေး', en: 'Medicine', forms: ['ဆေး', 'medicine'] },
     { id: 'yes', my: 'ဟုတ်ကဲ့', en: 'Yes', forms: ['ဟုတ်ကဲ့', 'ဟုတ်', 'yes'] },
     { id: 'no', my: 'မဟုတ်ပါ', en: 'No', forms: ['မဟုတ်', 'no'] },
@@ -124,7 +117,7 @@ const GLOSSES = [
     { id: 'hour', my: 'နာရီ', en: 'Hour', forms: ['နာရီ', 'hour', 'hours', 'clock', "o'clock"] },
     { id: 'tomorrow', my: 'မနက်ဖြန်', en: 'Tomorrow', forms: ['မနက်ဖြန်', 'tomorrow'] },
     { id: 'day_after_tomorrow', my: 'သန်ဘက်ခါ', en: 'Day After Tomorrow', forms: ['သန်ဘက်ခါ', 'day after tomorrow', 'the day after tomorrow'] },
-    { id: 'meet', my: 'တွေ့', en: 'Meet', forms: ['တွေ့', 'meet', 'see'] },
+    { id: 'meet', my: 'တွေ့', en: 'Meet', forms: ['တွေ့မည်', 'တွေ့', 'meet', 'see'] },
     { id: 'go', my: 'သွား', en: 'Go', forms: ['သွား', 'go'] },
     { id: 'older_sister', my: 'အစ်မ', en: 'Older Sister', forms: ['အစ်မ', 'older sister', 'elder sister', 'sister'] },
     { id: 'younger_brother', my: 'ညီ', en: 'Younger Brother', forms: ['ညီ', 'younger brother'] },
@@ -193,8 +186,7 @@ const GLOSSES = [
     ...RECORDED_SIGN_IDS.map((id) => ({ id, my: RECORDED_LABELS[id], en: RECORDED_ENGLISH[id], forms: recordedForms(id) })),
 ];
 const BY_ID = Object.fromEntries(GLOSSES.map((gloss) => [gloss.id, gloss]));
-// Spoken extras that are not their own signs. Stripped after a gloss is found
-// so ကူညီပေးပါနော် and ကူညီပါ both become the help sign.
+// Spoken particles can occur between signs.
 const PARTICLES = ['ရမလဲ', 'လို့', 'မှာ', 'လဲ', 'ကို', '၍', 'ခင်ဗျား', 'ခင်ဗျာ', 'ပါတယ်', 'နော်', 'ပေး', '၍', 'ပါ', 'ရှင့်', 'ရှင်', 'ဗျာ', 'ဗျ', 'ဦး', 'လား', 'တယ်', 'သည်', 'ဘူး', 'ကွာ', 'နဲ့', 'နှင့်'];
 const isGap = (char) => /[\s.,!?;:'"()[\]{}။၊]/.test(char);
 const isLatin = (form) => /[a-z]/i.test(form);
@@ -228,7 +220,8 @@ function phrase(ids) {
     return ids.map((id) => BY_ID[id].my).join(' → ');
 }
 export function planSigns(raw) {
-    const text = clean(raw);
+    // Skip removed phrases as units so "thank you" cannot produce a "you" sign.
+    const text = clean(clean(raw).replace(/\b(?:thank(?:[\s_]+)you|thanks|please|help)\b|ကျေးဇူးတင်|ကျေးဇူးပြု|ကူညီ/giu, ' '));
     const lower = text.toLowerCase();
     const signs = [];
     const unknown = [];
@@ -257,14 +250,7 @@ export function planSigns(raw) {
     }
     const playable = signs.filter((id) => ANIMATED.has(id));
     const pending = signs.filter((id) => !ANIMATED.has(id));
-    const canonical = signs
-        .map((id, position) => {
-        const next = signs[position + 1];
-        if (id === 'please' && next && REQUESTS.has(next))
-            return 'ကျေးဇူးပြု၍';
-        return BY_ID[id].my;
-    })
-        .join(' ');
+    const canonical = signs.map((id) => BY_ID[id].my).join(' ');
     return { signs, playable, pending, unknown, canonical, note: describe(signs, playable, pending, unknown) };
 }
 function describe(signs, playable, pending, unknown) {

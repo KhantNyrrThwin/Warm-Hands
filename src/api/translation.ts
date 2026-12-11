@@ -30,9 +30,6 @@ export async function translateTextToSigns(text: string): Promise<SignTranslatio
 
 const SIGN_LABELS: Record<SignId, string> = {
   hello: 'မင်္ဂလာပါ',
-  thank_you: 'ကျေးဇူးတင်ပါတယ်',
-  please: 'ကျေးဇူးပြု',
-  help: 'ကူညီပါ',
   medicine: 'ဆေး',
   sick: 'နေမကောင်း',
   i: 'ကျွန်ုပ်',

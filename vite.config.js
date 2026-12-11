@@ -8,6 +8,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 // Browsers only allow the camera and microphone on HTTPS (or localhost).
 export default defineConfig(({ mode }) => ({
     plugins: [react(), tailwindcss(), ...(mode === 'lan' ? [basicSsl()] : [])],
+    resolve: { extensions: ['.tsx', '.ts', '.mjs', '.js', '.jsx', '.json'] },
     server: {
         host: mode === 'lan' ? true : undefined,
         proxy: {
