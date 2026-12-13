@@ -1,3 +1,4 @@
+import { ANIMATED_SIGN_IDS } from '../animation/signs'
 import { SENDER, type ChatMessage, type Role } from '../api/conversation'
 import SignGif from './SignGif'
 import { DoctorIcon, PatientIcon } from './icons'
@@ -24,14 +25,9 @@ export function Avatar({ role, className = 'h-10 w-10' }: { role: Role; classNam
   )
 }
 
-/**
- * Messenger-style bubble. What each side sees:
- *  DEMO: both sides see every message as MSL animation + text.
- */
 export default function MessageBubble({ message, viewer, delivered, groupEnd, groupStart }: Props) {
   const mine = message.from === viewer
-  const showText = true
-  const showSign = true
+  const patientView = viewer === 'patient'
   const who = mine ? 'သင်' : SENDER[message.from]
 
   const meta = (
@@ -51,28 +47,31 @@ export default function MessageBubble({ message, viewer, delivered, groupEnd, gr
 
       <article
         aria-label={`${who} ${time(message.sentAt)}`}
-        className={`relative max-w-[82%] shadow-sm sm:max-w-[70%] ${showSign ? 'p-1.5' : 'px-4 py-2.5'} ${mine
+        className={`relative max-w-[82%] shadow-sm sm:max-w-[70%] ${patientView ? 'p-1.5' : 'px-4 py-2.5'} ${mine
           ? `bg-[#ff7a00] text-white ${groupEnd ? 'rounded-[22px] rounded-br-md bubble-tail-right' : 'rounded-[22px] rounded-br-md'}`
           : `bg-white text-gray-900 ${groupEnd ? 'rounded-[22px] rounded-bl-md bubble-tail-left' : 'rounded-[22px] rounded-bl-md'}`}`}
       >
         {!mine && groupStart && (
-          <p className={`text-sm font-bold text-[#c25e00] ${showSign ? 'px-2.5 pb-1 pt-1' : ''}`}>{SENDER[message.from]}</p>
+          <p className={`text-sm font-bold text-[#c25e00] ${patientView ? 'px-2.5 pb-1 pt-1' : ''}`}>{SENDER[message.from]}</p>
         )}
 
-        {showSign && (
-          <SignGif signs={message.signs} label={`${who}၏ လက်ဟန်`} className="w-52 sm:w-60" />
-        )}
-
-        {showText ? (
-          <div className={`flex flex-wrap items-end gap-x-3 ${showSign ? 'px-2.5 pb-1 pt-2' : ''}`}>
+        {patientView ? (
+          <>
+            <SignGif
+              signs={message.signs.filter((sign) => ANIMATED_SIGN_IDS.includes(sign))}
+              label={`${who}၏ လက်ဟန်`}
+              className="w-52 sm:w-60"
+            />
+            <div className="flex px-2 pb-0.5 pt-1">{meta}</div>
+          </>
+        ) : (
+          <div className="flex flex-wrap items-end gap-x-3">
             <p className="whitespace-pre-wrap break-words text-xl leading-relaxed">{message.text}</p>
             {meta}
           </div>
-        ) : (
-          <div className="flex px-2 pb-0.5 pt-1">{meta}</div>
         )}
 
-        {mine && viewer === 'doctor' && message.note && (
+        {mine && !patientView && message.note && (
           <p className="px-2.5 pb-1 text-sm text-orange-50">{message.note}</p>
         )}
       </article>

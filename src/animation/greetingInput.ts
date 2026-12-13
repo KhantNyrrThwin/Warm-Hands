@@ -29,9 +29,6 @@ const SIGN_TEXT: Record<SignId, string[]> = {
   headache: ['ခေါင်းကိုက်', 'ခေါင်းကိုက်ပါ', 'headache'],
   i: ['ကျွန်တော်', 'ကျွန်ုပ်', 'ကျွန်မ', 'i'],
   hello: ['မင်္ဂလာပါ', 'hello', 'mingalarbar'],
-  thank_you: ['ကျေးဇူးတင်ပါတယ်', 'thank you', 'thank_you'],
-  please: ['ကျေးဇူးပြု', 'please'],
-  help: ['ကူညီပါ', 'help'],
   medicine: ['ဆေး', 'medicine'],
   sick: ['နေမကောင်း', 'နေမကောင်းပါ', 'အဖျား', 'ဖျား', 'sick', 'fever'],
   what_happened: ['ဘာဖြစ်လို့လဲ', 'ဘာဖြစ်လဲ', 'what happened'],
@@ -54,7 +51,7 @@ const SIGN_TEXT: Record<SignId, string[]> = {
   hour: ['နာရီ', 'hour', 'hours', 'clock', "o'clock"],
   tomorrow: ['မနက်ဖြန်', 'tomorrow'],
   day_after_tomorrow: ['သန်ဘက်ခါ', 'day after tomorrow', 'the day after tomorrow'],
-  meet: ['တွေ့', 'meet', 'see'],
+  meet: ['တွေ့မည်', 'တွေ့', 'meet', 'see'],
   go: ['သွား', 'go'],
   father: ['အဖေ', 'father', 'dad'],
   mother: ['အမေ', 'mother', 'mom'],
@@ -168,7 +165,6 @@ export type GlossId =
 
 const ANIMATED = new Set<GlossId>(ANIMATED_SIGN_IDS)
 
-const REQUESTS = new Set<GlossId>(['help', 'eat', 'drink'])
 
 type Gloss = {
   id: GlossId
@@ -181,9 +177,6 @@ const GLOSSES: Gloss[] = [
   { id: 'hello', my: 'မင်္ဂလာပါ', en: 'Hello', forms: ['မင်္ဂလာပါ', 'hello', 'mingalarbar'] },
   { id: 'i', my: 'ကျွန်ုပ်', en: 'I', forms: ['ကျွန်ုပ်', 'ကျွန်တော်', 'ကျွန်မ', 'i'] },
   { id: 'headache', my: 'ခေါင်းကိုက်ပါ', en: 'Headache', forms: ['ခေါင်းကိုက်', 'headache'] },
-  { id: 'thank_you', my: 'ကျေးဇူးတင်ပါတယ်', en: 'Thank you', forms: ['ကျေးဇူးတင်ပါတယ်', 'ကျေးဇူးတင်', 'thank you', 'thank_you', 'thanks'] },
-  { id: 'please', my: 'ကျေးဇူးပြု', en: 'Please', forms: ['ကျေးဇူးပြု', 'please'] },
-  { id: 'help', my: 'ကူညီပါ', en: 'Help', forms: ['ကူညီ', 'help'] },
   { id: 'medicine', my: 'ဆေး', en: 'Medicine', forms: ['ဆေး', 'medicine'] },
   { id: 'yes', my: 'ဟုတ်ကဲ့', en: 'Yes', forms: ['ဟုတ်ကဲ့', 'ဟုတ်', 'yes'] },
   { id: 'no', my: 'မဟုတ်ပါ', en: 'No', forms: ['မဟုတ်', 'no'] },
@@ -194,7 +187,7 @@ const GLOSSES: Gloss[] = [
   { id: 'hour', my: 'နာရီ', en: 'Hour', forms: ['နာရီ', 'hour', 'hours', 'clock', "o'clock"] },
   { id: 'tomorrow', my: 'မနက်ဖြန်', en: 'Tomorrow', forms: ['မနက်ဖြန်', 'tomorrow'] },
   { id: 'day_after_tomorrow', my: 'သန်ဘက်ခါ', en: 'Day After Tomorrow', forms: ['သန်ဘက်ခါ', 'day after tomorrow', 'the day after tomorrow'] },
-  { id: 'meet', my: 'တွေ့', en: 'Meet', forms: ['တွေ့', 'meet', 'see'] },
+  { id: 'meet', my: 'တွေ့', en: 'Meet', forms: ['တွေ့မည်', 'တွေ့', 'meet', 'see'] },
   { id: 'go', my: 'သွား', en: 'Go', forms: ['သွား', 'go'] },
   { id: 'older_sister', my: 'အစ်မ', en: 'Older Sister', forms: ['အစ်မ', 'older sister', 'elder sister', 'sister'] },
   { id: 'younger_brother', my: 'ညီ', en: 'Younger Brother', forms: ['ညီ', 'younger brother'] },
@@ -265,8 +258,7 @@ const GLOSSES: Gloss[] = [
 
 const BY_ID = Object.fromEntries(GLOSSES.map((gloss) => [gloss.id, gloss])) as Record<GlossId, Gloss>
 
-// Spoken extras that are not their own signs. Stripped after a gloss is found
-// so ကူညီပေးပါနော် and ကူညီပါ both become the help sign.
+// Spoken particles can occur between signs.
 const PARTICLES = ['ရမလဲ', 'လို့', 'မှာ', 'လဲ', 'ကို', '၍', 'ခင်ဗျား', 'ခင်ဗျာ', 'ပါတယ်', 'နော်', 'ပေး', '၍', 'ပါ', 'ရှင့်', 'ရှင်', 'ဗျာ', 'ဗျ', 'ဦး', 'လား', 'တယ်', 'သည်', 'ဘူး', 'ကွာ', 'နဲ့', 'နှင့်']
 
 const isGap = (char: string) => /[\s.,!?;:'"()[\]{}။၊]/.test(char)
@@ -311,7 +303,11 @@ export type SignPlan = {
 }
 
 export function planSigns(raw: string): SignPlan {
-  const text = clean(raw)
+  // Skip removed phrases as units so "thank you" cannot produce a "you" sign.
+  const text = clean(clean(raw).replace(
+    /\b(?:thank(?:[\s_]+)you|thanks|please|help)\b|ကျေးဇူးတင်|ကျေးဇူးပြု|ကူညီ/giu,
+    ' ',
+  ))
   const lower = text.toLowerCase()
   const signs: GlossId[] = []
   const unknown: string[] = []
@@ -341,13 +337,7 @@ export function planSigns(raw: string): SignPlan {
 
   const playable = signs.filter((id): id is SignId => ANIMATED.has(id))
   const pending = signs.filter((id) => !ANIMATED.has(id))
-  const canonical = signs
-    .map((id, position) => {
-      const next = signs[position + 1]
-      if (id === 'please' && next && REQUESTS.has(next)) return 'ကျေးဇူးပြု၍'
-      return BY_ID[id].my
-    })
-    .join(' ')
+  const canonical = signs.map((id) => BY_ID[id].my).join(' ')
 
   return { signs, playable, pending, unknown, canonical, note: describe(signs, playable, pending, unknown) }
 }

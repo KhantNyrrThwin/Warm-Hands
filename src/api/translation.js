@@ -10,9 +10,6 @@ export async function translateTextToSigns(text) {
 }
 const SIGN_LABELS = {
     hello: 'မင်္ဂလာပါ',
-    thank_you: 'ကျေးဇူးတင်ပါတယ်',
-    please: 'ကျေးဇူးပြု',
-    help: 'ကူညီပါ',
     medicine: 'ဆေး',
     sick: 'နေမကောင်း',
     i: 'ကျွန်ုပ်',

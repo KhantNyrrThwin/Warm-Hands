@@ -14,8 +14,10 @@ async function load() {
 }
 const bone = (model, name) => model.getObjectByName(PropertyBinding.sanitizeNodeName(name))
 const point = (model, name) => bone(model, name).getWorldPosition(new Vector3())
-function nail(model, name) {
-  const mesh = bone(model, name), center = new Vector3(), v = new Vector3()
+function nail(model, digit, side) {
+  // The GLB names the nail meshes anatomically, opposite the bone suffixes.
+  const mesh = bone(model, `Nail.${digit}.${side === 'L' ? 'R' : 'L'}`)
+  const center = new Vector3(), v = new Vector3()
   mesh.skeleton.update()
   for (let i = 0; i < mesh.geometry.attributes.position.count; i++) center.add(mesh.getVertexPosition(i, v))
   return mesh.localToWorld(center.divideScalar(mesh.geometry.attributes.position.count))
@@ -24,33 +26,35 @@ function nail(model, name) {
 test('each finger has three independent joints and curls toward its palm', async () => {
   for (const side of ['L', 'R']) {
     const model = await load(), hand = createHandArticulation(model)
-    const middle = nail(model, `Nail.middle.${side}`), index = nail(model, `Nail.index.${side}`)
+    const middle = nail(model, 'middle', side), index = nail(model, 'index', side)
     hand.apply(side, { curl: { index: [.65, .9, .5] } })
-    const bent = nail(model, `Nail.index.${side}`)
+    const bent = nail(model, 'index', side)
     assert.ok(bent.z < index.z - .10, 'flexion moves the finger toward the backward-facing palm')
     assert.ok(bent.distanceTo(index) > .2, 'the skinned fingertip follows the joint chain')
-    assert.ok(nail(model, `Nail.middle.${side}`).distanceTo(middle) < 1e-5, 'the neighboring finger stays still')
+    assert.ok(nail(model, 'middle', side).distanceTo(middle) < 1e-5, 'the neighboring finger stays still')
     for (const joint of ['01', '02', '03']) assert.ok(Math.abs(bone(model, `index.${joint}.${side}`).quaternion.x) > .1)
   }
 })
 
 test('thumbs-up keeps the thumb extended while four fingers close', async () => {
   const model = await load(), hand = createHandArticulation(model)
-  const thumb = nail(model, 'Nail.thumb.L'), index = nail(model, 'Nail.index.L')
+  const digits = ['index', 'middle', 'ring', 'pinky']
+  const thumb = nail(model, 'thumb', 'L'), index = nail(model, 'index', 'L')
+  const rest = digits.map((name) => bone(model, `${name}.02.L`).quaternion.clone())
   hand.apply('L', HAND_SHAPES.thumbsUp)
-  assert.ok(nail(model, 'Nail.thumb.L').distanceTo(thumb) < 1e-5)
-  assert.ok(nail(model, 'Nail.index.L').distanceTo(index) > .25)
-  for (const name of ['index', 'middle', 'ring', 'pinky']) {
-    assert.ok(bone(model, `${name}.02.L`).quaternion.x > .5, `${name} middle joint bends`)
+  assert.ok(nail(model, 'thumb', 'L').distanceTo(thumb) < 1e-5)
+  assert.ok(nail(model, 'index', 'L').distanceTo(index) > .25)
+  for (const [i, name] of digits.entries()) {
+    assert.ok(bone(model, `${name}.02.L`).quaternion.angleTo(rest[i]) > 1, `${name} middle joint bends`)
   }
 })
 
 test('thumb opposition is independent and the arm timeline resets all finger offsets', async () => {
   const model = await load(), hand = createHandArticulation(model)
-  const thumb = nail(model, 'Nail.thumb.L'), index = nail(model, 'Nail.index.L')
+  const thumb = nail(model, 'thumb', 'L'), index = nail(model, 'index', 'L')
   hand.apply('L', { thumbOpposition: 1 })
-  assert.ok(nail(model, 'Nail.thumb.L').distanceTo(thumb) > .01)
-  assert.ok(nail(model, 'Nail.index.L').distanceTo(index) < 1e-5)
+  assert.ok(nail(model, 'thumb', 'L').distanceTo(thumb) > .01)
+  assert.ok(nail(model, 'index', 'L').distanceTo(index) < 1e-5)
   const fresh = await load(), rest = new Map()
   fresh.traverse((o) => { if (o instanceof Bone) rest.set(o, o.quaternion.clone()) })
   const poses = [

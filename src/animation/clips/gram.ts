@@ -4,9 +4,8 @@ import { arm, createDemoClip, one, rest } from './shared'
 import { G_HAND } from './shapes'
 
 /**
- * ဂရမ် / gram : beside the face, the index finger and thumb are held level
- * and parallel with a small gap between them, pointing toward the face.
- * Signed with the LEFT hand, like the book picture. Also the second half of ကီလိုဂရမ်.
+ * ဂရမ် / gram. Beside the face, the index is above the thumb with a visible
+ * gap. Both point toward the face. This pose also ends ကီလိုဂရမ်.
  */
 export const GRAM_DURATION = 2.2
 

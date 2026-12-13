@@ -53,24 +53,24 @@ export const V_HAND = {
 };
 /** 3: index, middle and ring up, thumb holding the little finger down. */
 export const THREE_HAND = {
-    curl: { thumb: [.55, .5, .35], index: 0, middle: 0, ring: 0, pinky: FOLD },
-    spread: { index: .12, middle: 0, ring: -.12 },
-    thumbOpposition: .95,
+    curl: { thumb: [.85, .45, .4], index: [.06, .08, .06], middle: [.02, .1, .06], ring: [.12, .17, .05], pinky: [.66, 1.6, .26] },
+    spread: { thumb: -.6, index: .1, middle: .04, ring: -.08, pinky: -.28 },
+    thumbOpposition: .86,
 };
-/** K: index straight up, middle half bent forward with the thumb touching it, the rest folded. */
+/** Kilogram opens with the middle finger up, the index angled in, and the thumb between their bases. */
 export const K_HAND = {
-    curl: { thumb: [1.1, .1, 0], index: 0, middle: [1.3, .6, .3], ring: FOLD, pinky: FOLD },
-    spread: { index: -.05 },
-    thumbOpposition: .6,
+    curl: { thumb: [.23, .53, 1], index: [.02, .04, .02], middle: [.03, .06, .05], ring: FOLD, pinky: FOLD },
+    spread: { thumb: -.33, index: .6, middle: -.09 },
+    thumbOpposition: 1,
 };
 /**
  * G (gram): index straight, thumb straight beside it with a small gap, the rest
  * folded. With the palm facing out and fingers pointing across, the thumb sits under the index.
  */
 export const G_HAND = {
-    curl: { thumb: [.05, .05, 0], index: [.1, 0, 0], middle: FOLD, ring: FOLD, pinky: FOLD },
-    spread: { thumb: -.1 },
-    thumbOpposition: .55,
+    curl: { thumb: [0, .46, .37], index: [.09, .04, .02], middle: FOLD, ring: FOLD, pinky: FOLD },
+    spread: { thumb: -.07 },
+    thumbOpposition: 1,
 };
 /** Bunched fingertips together, all fingers bent toward the thumb. */
 export const PINCHED = {

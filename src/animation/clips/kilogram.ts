@@ -6,9 +6,8 @@ import { K_HAND } from './shapes'
 
 /**
  * ကီလိုဂရမ် / kilogram
- * 1. K hand beside the face, palm out: index straight up, thumb touching the middle finger.
+ * 1. Beside the face, the middle finger points up and the index points diagonally inward.
  * 2. Then the gram sign (ဂရမ်): index and thumb level and parallel with a small gap.
- * Signed with the LEFT hand, like the book picture.
  */
 export const KILOGRAM_DURATION = 3.0
 

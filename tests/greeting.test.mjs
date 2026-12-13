@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Bone, Box3, PropertyBinding, Quaternion, Vector3 } from 'three'
+import { Bone, Box3, PropertyBinding, Quaternion, Raycaster, Vector3 } from 'three'
 import { createMingalarbarAnimation, MINGALARBAR_DURATION } from '../src/animation/mingalarbar.ts'
-import { createSignLibrary, HELP_DURATION, PLEASE_DURATION, SIGN_DURATIONS, THANK_YOU_DURATION } from '../src/animation/signs.ts'
+import { ANIMATED_SIGN_IDS, createSignLibrary, SIGN_DURATIONS } from '../src/animation/signs.ts'
 import { MEDICINE_DURATION } from '../src/animation/clips/medicine.ts'
 import { isMingalarbar, matchSign, planSigns } from '../src/animation/greetingInput.ts'
 import { SICK_DURATION } from '../src/animation/sick.ts'
@@ -242,12 +242,12 @@ test('time, family and movement signs map from text and land on the body', async
   }
 })
 
-test('safe, pound, obviously, severe, El Niño, hundred, kilogram and gram match the book', async () => {
+test('safe, pound, obviously, severe, hundred, kilogram and gram match the book', async () => {
   const model = await loadCharacter()
   const library = createSignLibrary(model)
   const text = {
     safe: 'လုံခြုံ', pound: 'ပေါင်', obviously: 'ထင်ရှား', severe: 'အပြင်းအထန်',
-    el_nino: 'အယ်လ်နီညို', hundred: 'ဟန်ဒြက်', kilogram: 'ကီလိုဂရမ်', gram: 'ဂရမ်',
+    hundred: 'ဟန်ဒြက်', kilogram: 'ကီလိုဂရမ်', gram: 'ဂရမ်',
   }
   for (const [id, my] of Object.entries(text)) assert.deepEqual(planSigns(my).playable, [id], my)
   assert.deepEqual(planSigns('ဟန်းဒရက်').playable, ['hundred'], 'the other spelling of hundred')
@@ -283,29 +283,40 @@ test('safe, pound, obviously, severe, El Niño, hundred, kilogram and gram match
   library.severe.apply(.8)
   assert.ok(P('index.03.L').x > P('hand.L').x + .4, 'severe: V lies across the chest')
   library.severe.apply(1.6)
-  assert.ok(P('hand.L').y > 4.3 && P('index.03.L').y > P('hand.L').y + .4, 'severe: flicked up beside the head, fingers up')
-  assert.ok(P('index.03.L').distanceTo(P('middle.03.L')) > .15, 'severe: index and middle open into a V')
-
-  library.el_nino.apply(.7)
-  assert.ok(face(P('index.03.L')) < .08 && Math.abs(P('index.03.L').y - 4.62) < .1, 'El Niño: flat hand just under the lips')
-  library.el_nino.apply(2.5)
-  assert.ok(P('hand.L').distanceTo(P('hand.R')) < .6, 'El Niño: the hands come together')
-  library.el_nino.apply(3.35)
-  assert.ok(face(P('index.03.L')) < .1 && P('index.03.L').y > 5.3, 'El Niño: hand at the side of the forehead')
-  library.el_nino.apply(4.1)
-  assert.ok(face(P('index.03.L')) > .3, 'El Niño: wiped off, away from the head')
+  const raisedWrist = P('hand.L')
+  assert.ok(raisedWrist.distanceTo(new Vector3(-1.1, 4.5, .45)) < .01, 'severe: raised wrist stays beside the head')
+  assert.ok(['index', 'ring', 'pinky'].every(digit => P(`${digit}.03.L`).y > raisedWrist.y + .43), 'severe: index, ring and little fingers extend')
+  assert.ok(P('middle.03.L').y < P('middle.02.L').y && P('middle.03.L').distanceTo(P('thumb.03.L')) < .19, 'severe: middle finger folds toward the thumb')
 
   library.hundred.apply(.8)
-  assert.ok(face(P('index.03.L')) < .08 && P('index.03.L').y < 4.45, 'hundred: index under the chin')
-  library.hundred.apply(2.0)
-  assert.ok(['index', 'middle', 'ring'].every((f) => P(`${f}.03.L`).y > P('hand.L').y + .4) && P('pinky.03.L').y < P('hand.L').y + .3, 'hundred: 3 hand')
+  const chinWrist = P('hand.L')
+  const chinIndex = P('index.03.L'), chinMiddle = P('middle.03.L')
+  assert.ok(face(chinIndex) < .19 && chinIndex.y < 4.45, 'hundred: hand reaches under the chin')
+  assert.ok(chinMiddle.x > chinWrist.x + .5 && chinIndex.distanceTo(chinMiddle) < .12, 'hundred: two extended fingers together at the chin')
+  assert.ok(P('ring.03.L').z < P('ring.01.L').z - .1, 'hundred: ring starts folded toward the palm')
+  library.hundred.apply(2.25)
+  const outWrist = P('hand.L')
+  const palmAcross = P('index.01.L').sub(P('pinky.01.L'))
+  const palmLength = P('middle.01.L').sub(outWrist)
+  assert.ok(outWrist.x < chinWrist.x - .5 && palmAcross.cross(palmLength).normalize().z > .9, 'hundred: turns the palm outward beside the shoulder')
+  assert.ok(['index', 'middle', 'ring'].every(digit => P(`${digit}.03.L`).y > outWrist.y + .5) && P('pinky.03.L').y < outWrist.y + .32, 'hundred: extends three fingers while the little finger stays folded')
 
   library.kilogram.apply(.9)
-  assert.ok(P('index.03.L').y > P('hand.L').y + .45 && P('middle.03.L').distanceTo(P('thumb.03.L')) < .2, 'kilogram: K hand')
+  const middleDirection = P('middle.03.L').sub(P('middle.01.L')).normalize()
+  const indexDirection = P('index.03.L').sub(P('index.01.L')).normalize()
+  assert.ok(P('hand.L').distanceTo(new Vector3(-.85, 4, .6)) < .01, 'kilogram: opening wrist position is preserved')
+  assert.ok(middleDirection.y > .95 && indexDirection.x > .55 && indexDirection.y > .6, 'kilogram: one finger vertical and one angled inward')
+  assert.ok(P('thumb.03.L').distanceTo(P('index.01.L')) < .08, 'kilogram: thumb rests at the base of the raised fingers')
   for (const [id, time] of [['kilogram', 2.0], ['gram', 1.0]]) {
     library[id].apply(time)
     const index = P('index.03.L'), thumb = P('thumb.03.L'), hand = P('hand.L')
-    assert.ok(index.x > hand.x + .4 && index.y > thumb.y + .05 && index.distanceTo(thumb) < .35, `${id}: G hand, index over the thumb with a gap`)
+    const direction = (digit) => new Vector3(0, 1, 0).applyQuaternion(
+      model.getObjectByName(PropertyBinding.sanitizeNodeName(`${digit}.03.L`)).getWorldQuaternion(new Quaternion()),
+    )
+    assert.ok(hand.distanceTo(new Vector3(-.92, 4.15, .6)) < .01, `${id}: wrist is beside the face`)
+    assert.ok(index.x > hand.x + .5 && thumb.x > hand.x + .3 && index.y - thumb.y > .1, `${id}: index and thumb point across with a gap`)
+    assert.ok(direction('index').dot(direction('thumb')) > .95, `${id}: index and thumb point in almost the same direction`)
+    assert.ok(['middle', 'ring', 'pinky'].every(digit => direction(digit).x < -.8), `${id}: other three fingers fold back`)
   }
 
   for (const id of Object.keys(text)) {
@@ -319,33 +330,101 @@ test('safe, pound, obviously, severe, El Niño, hundred, kilogram and gram match
   }
 })
 
+test('El Niño holds under the lips, crosses the hands and wipes outward from the forehead', async () => {
+  const model = await loadCharacter()
+  const clip = createSignLibrary(model).el_nino
+  assert.deepEqual(planSigns('အယ်လ်နီညို').playable, ['el_nino'])
+  assert.equal(clip.duration, 5)
+  const P = (name) => point(model, name)
+  const head = model.getObjectByName('head')
+  const hands = ['hand.L', 'hand.R'].map(name => model.getObjectByName(PropertyBinding.sanitizeNodeName(name)))
+  const handRotations = () => hands.map(hand => hand.getWorldQuaternion(new Quaternion()))
+  const restHead = head.getWorldQuaternion(new Quaternion())
+  const rest = hands.map(hand => hand.getWorldPosition(new Vector3()))
+  const faceDistance = (target) => meshNearest(model, 'Head_|_facial_surface', target).distanceTo(target)
+
+  clip.apply(.7)
+  const opening = P('hand.L')
+  const middle = P('middle.03.L')
+  const lips = meshCenter(model, 'Lower_lip')
+  assert.ok(middle.y < lips.y && lips.y - middle.y < .25 && middle.x > opening.x + .5, 'flat hand spans just below the lips')
+  const acrossKnuckles = P('index.01.L').sub(P('pinky.01.L'))
+  const alongHand = P('middle.01.L').sub(opening)
+  assert.ok(acrossKnuckles.cross(alongHand).normalize().y < -.75, 'opening palm faces down')
+  assert.ok(P('hand.R').distanceTo(rest[1]) < .1, 'support hand stays down for the opening')
+  clip.apply(1.2)
+  assert.ok(P('hand.L').distanceTo(opening) < .01, 'the opening hand holds steady')
+
+  clip.apply(1.87)
+  const beforeCross = P('hand.L')
+  clip.apply(2.5)
+  const signing = P('hand.L'), supporting = P('hand.R')
+  const signingTip = P('middle.03.L'), supportTip = P('middle.03.R')
+  assert.ok(signing.x > beforeCross.x + .4 && signing.y < opening.y - .6, 'signing hand sweeps inward at chest height')
+  assert.ok(signingTip.x > .1 && supportTip.x < -.05, 'open hands cross the center line in opposite directions')
+  assert.ok(signingTip.y > signing.y + .35 && supportTip.y > supporting.y + .35, 'both hands angle up')
+  assert.ok(signing.z > supporting.z + .25, 'signing hand crosses in front of the support hand')
+
+  clip.apply(3.35)
+  const temple = P('middle.03.L')
+  const forward = new Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new Quaternion()).multiply(restHead.clone().invert()))
+  assert.ok(temple.y > 5.45 && faceDistance(temple) < .2, 'fingers reach the side of the forehead')
+  assert.ok(forward.x < -.4, 'head turns toward the signing hand')
+  assert.ok(P('hand.R').y < rest[1].y + .1, 'support hand drops before the wipe')
+  clip.apply(4.1)
+  const wiped = P('middle.03.L')
+  assert.ok(wiped.x < temple.x - .35 && wiped.y < temple.y - .2 && faceDistance(wiped) > .4, 'wipe moves outward and down')
+
+  clip.idle()
+  let previous = handRotations()
+  for (let frame = 1; frame <= clip.duration * 60; frame++) {
+    clip.apply(frame / 60)
+    const current = handRotations()
+    current.forEach((rotation, i) => assert.ok(rotation.angleTo(previous[i]) < .42, 'hand rotation stays continuous'))
+    previous = current
+  }
+  hands.forEach((hand, i) => assert.ok(hand.getWorldPosition(new Vector3()).distanceTo(rest[i]) < 1e-3))
+})
+
 test('Headache hovers beside the temples and scratches without touching the head', async () => {
   const model = await loadCharacter()
   const clip = createSignLibrary(model).headache
   clip.idle()
+  const head = model.getObjectByName('head')
+  const headRest = head.quaternion.clone()
+  const headNodes = new Set()
+  head.traverse((object) => headNodes.add(object))
+  const face = model.getObjectByName('Head_|_facial_surface')
   const bodyTransforms = new Map()
   model.traverse(object => {
-    if (object instanceof Bone && !/upper_arm|forearm|hand|thumb|index|middle|ring|pinky/.test(object.name)) {
+    if (object instanceof Bone && !headNodes.has(object) && !/upper_arm|forearm|hand|thumb|index|middle|ring|pinky/.test(object.name)) {
       bodyTransforms.set(object, object.matrixWorld.clone())
     }
   })
   const rest = ['L', 'R'].map(side => point(model, `hand.${side}`))
   clip.apply(1.25)
   const wrists = ['L', 'R'].map(side => point(model, `hand.${side}`))
-  assert.ok(wrists[1].y > wrists[0].y + .15, 'right hand is higher than left')
-  const extended = point(model, 'middle.03.R')
+  assert.ok(wrists[0].y > wrists[1].y + .15, 'the right hand, on the viewer’s left, is higher')
+  assert.ok(head.quaternion.angleTo(headRest) > .15, 'the head leans toward the raised hand')
+  const extended = point(model, 'middle.03.L')
   clip.apply(1.6)
-  assert.ok(point(model, 'middle.03.R').distanceTo(extended) > .1, 'fingers make a visible scratching stroke')
+  assert.ok(point(model, 'middle.03.L').distanceTo(extended) > .1, 'fingers make a visible scratching stroke')
   for (let t = 1.25; t <= 3.55; t += .025) {
     clip.apply(t)
     for (const [index, side] of ['L', 'R'].entries()) {
       const wrist = point(model, `hand.${side}`)
       assert.ok(wrist.y > 4.6, 'both hands rise beside the head')
       assert.ok(wrist.distanceTo(wrists[index]) < 1e-4, 'wrists hover while fingers move')
+    }
+  }
+  for (const time of [1.25, 1.6, 1.95, 2.3, 2.65, 3, 3.35, 3.55]) {
+    clip.apply(time)
+    for (const [side, direction] of [['L', -1], ['R', 1]]) {
       for (const digit of ['index', 'middle', 'ring', 'pinky']) {
-        for (const joint of ['01', '02', '03']) {
-          assert.ok(Math.abs(point(model, `${digit}.${joint}.${side}`).x) > 1.06, 'fingers clear the head and side hair')
-        }
+        const tip = point(model, `${digit}.03.${side}`)
+        const ray = new Raycaster(new Vector3(3 * direction, tip.y, tip.z), new Vector3(-direction, 0, 0))
+        const hit = ray.intersectObject(face)[0]
+        assert.ok(!hit || direction * (tip.x - hit.point.x) > .05, 'fingertip clears the tilted face')
       }
     }
   }
@@ -364,41 +443,57 @@ test('Headache hovers beside the temples and scratches without touching the head
     previous = current
   }
   clip.apply(HEADACHE_DURATION)
+  assert.ok(head.quaternion.angleTo(headRest) < 1e-6, 'head returns to rest')
   ;['L', 'R'].forEach((side, index) => assert.ok(point(model, `hand.${side}`).distanceTo(rest[index]) < 1e-4))
   assert.equal(matchSign('ခေါင်းကိုက်ပါ'), 'headache')
   assert.deepEqual(planSigns('ကျွန်တော်ခေါင်းကိုက်ပါ').playable, ['i', 'headache'])
 })
 
-test('I follows A–E: open palm to chest, hold, withdraw and rest', async () => {
+test('I signs across the upper chest with the right hand and thumb up', async () => {
   const model = await loadCharacter()
   const clip = createSignLibrary(model).i
   clip.idle()
   const leftRest = point(model, 'hand.L')
   const rightRest = point(model, 'hand.R')
-  const fistLength = point(model, 'middle.03.R').distanceTo(rightRest)
-  clip.apply(.9)
-  const raised = point(model, 'hand.R')
-  assert.ok(raised.y > rightRest.y + .3)
-  assert.ok(point(model, 'middle.03.R').distanceTo(raised) > fistLength + .15, 'open hand rather than pointing finger')
+  clip.apply(.75)
+  const raised = point(model, 'hand.L')
+  assert.ok(raised.y > leftRest.y + .3)
   clip.apply(1.8)
-  const chest = point(model, 'hand.R')
-  assert.ok(Math.abs(chest.x) < .35 && chest.y > 2.9 && chest.y < 3.3, 'palm reaches chest')
-  assert.ok(chest.z < raised.z - .1 && chest.z > .2, 'palm moves inward without passing through torso')
-  assert.ok(point(model, 'hand.L').distanceTo(leftRest) < 1e-4)
+  const chest = point(model, 'hand.L')
+  const finger = point(model, 'middle.03.L').sub(chest).normalize()
+  const indexBase = point(model, 'index.01.L')
+  const pinkyBase = point(model, 'pinky.01.L')
+  const knuckles = point(model, 'middle.01.L').sub(chest)
+  const handNormal = knuckles.cross(indexBase.clone().sub(pinkyBase)).normalize()
+  assert.ok(chest.x > -.5 && chest.x < -.3 && chest.y > 3.3 && chest.y < 3.6, 'wrist reaches upper chest')
+  assert.ok(chest.z < raised.z && chest.z > .35, 'hand moves inward toward the shirt')
+  assert.ok(finger.x > .8 && finger.y > .25 && finger.y < .6, 'fingers point mostly across the chest')
+  assert.ok(handNormal.z > .9, 'hand is flat to the chest')
+  assert.ok(point(model, 'thumb.03.L').y > indexBase.y + .06, 'thumb points up on the upper edge of the hand')
+  const shirt = model.getObjectByName('Traditional_shirt_|_continuous_long_sleeves')
+  for (const joint of [indexBase, pinkyBase, point(model, 'middle.03.L')]) {
+    const ray = new Raycaster(new Vector3(joint.x, joint.y, joint.z + 1), new Vector3(0, 0, -1))
+    const hit = ray.intersectObject(shirt)[0]
+    assert.ok(hit && joint.z > hit.point.z && joint.z - hit.point.z < .13, 'hand stays close to and in front of the shirt')
+  }
+  for (const digit of ['index', 'middle', 'ring', 'pinky']) {
+    assert.ok(point(model, `${digit}.03.L`).x > point(model, `${digit}.01.L`).x + .12, 'fingers stay extended')
+  }
+  assert.ok(point(model, 'hand.R').distanceTo(rightRest) < 1e-4)
   clip.apply(2.1)
-  assert.ok(point(model, 'hand.R').distanceTo(chest) < 1e-4, 'single still contact, no rubbing')
+  assert.ok(point(model, 'hand.L').distanceTo(chest) < 1e-4, 'single still contact, no rubbing')
   clip.apply(2.85)
-  assert.ok(point(model, 'hand.R').x < chest.x - .3, 'withdraw before lowering')
-  let previous = rightRest
+  assert.ok(point(model, 'hand.L').x < chest.x - .3, 'withdraw before lowering')
+  let previous = leftRest
   for (let t = 0; t <= I_DURATION; t += 1 / 120) {
     clip.apply(t)
-    const wrist = point(model, 'hand.R')
+    const wrist = point(model, 'hand.L')
     assert.ok(wrist.distanceTo(previous) < .04, 'smooth playback')
     model.traverse(object => assert.ok(object.matrixWorld.elements.every(Number.isFinite)))
     previous = wrist
   }
   clip.apply(I_DURATION)
-  assert.ok(point(model, 'hand.R').distanceTo(rightRest) < 1e-4)
+  assert.ok(point(model, 'hand.L').distanceTo(leftRest) < 1e-4)
   assert.equal(matchSign('ကျွန်တော်'), 'i')
   assert.equal(matchSign('I'), 'i')
   assert.deepEqual(planSigns('ကျွန်တော်နေမကောင်းပါ').playable, ['i', 'sick'])
@@ -491,32 +586,19 @@ test('Burmese greeting accepts surrounding whitespace and keyboard zero-width ma
   for (const text of ['', 'hello extra', 'မင်္ဂလာပါ extra']) assert.equal(isMingalarbar(text), false)
 })
 
-test('please then help is the same sequence for polite and casual wording', () => {
-  for (const text of ['ကျေးဇူးပြု၍ ကူညီပါ', 'ကျေးဇူးပြု၍ ကူညီပေးပါနော်', 'please help', '  Please, help! ']) {
-    const plan = planSigns(text)
-    assert.deepEqual(plan.signs, ['please', 'help'])
-    assert.deepEqual(plan.playable, ['please', 'help'])
-    assert.deepEqual(plan.pending, [])
-    assert.equal(plan.canonical, 'ကျေးဇူးပြု၍ ကူညီပါ')
+test('removed signs are absent from avatar playback and supported words still play', () => {
+  const plan = planSigns('thank you please help medicine')
+  assert.deepEqual(plan.signs, ['medicine'])
+  assert.deepEqual(plan.playable, ['medicine'])
+  assert.deepEqual(plan.pending, [])
+  assert.deepEqual(planSigns('ကျေးဇူးတင်ပါတယ် ကျေးဇူးပြု၍ ကူညီပါ ဆေး').signs, ['medicine'])
+  assert.deepEqual(planSigns('you medicine').signs, ['you', 'medicine'])
+  assert.deepEqual(planSigns('hospital').pending, ['hospital'])
+  for (const sign of ['thank_you', 'please', 'help']) {
+    assert.ok(!ANIMATED_SIGN_IDS.includes(sign))
+    assert.ok(!Object.hasOwn(SIGN_DURATIONS, sign))
+    assert.equal(matchSign(sign), null)
   }
-})
-
-test('signs without a clip are recognized and not sent to the avatar', () => {
-  const plan = planSigns('ကျေးဇူးပြု၍ ဆေးရုံ')
-  assert.deepEqual(plan.signs, ['please', 'hospital'])
-  assert.deepEqual(plan.playable, ['please'])
-  assert.deepEqual(plan.pending, ['hospital'])
-})
-
-test('thank you, please, help and medicine text map to avatar clips', () => {
-  assert.equal(matchSign('ကျေးဇူးတင်ပါတယ်'), 'thank_you')
-  assert.equal(matchSign('  ကျေးဇူးပြု '), 'please')
-  assert.equal(matchSign('ကူညီပါ'), 'help')
-  assert.equal(matchSign('ဆေး'), 'medicine')
-  assert.equal(matchSign('thank you'), 'thank_you')
-  assert.equal(matchSign('please'), 'please')
-  assert.equal(matchSign('help'), 'help')
-  assert.equal(matchSign('medicine'), 'medicine')
 })
 
 test('the real GLB raises both hands, holds palms together, and restores every bone', async () => {
@@ -562,71 +644,6 @@ test('the real GLB raises both hands, holds palms together, and restores every b
   }
   animation.apply(1.08)
   assert.ok(point(model, 'hand.R').distanceTo(right) < .001, 'replay reaches the same pose')
-})
-
-test('thank-you raises the right hand toward the chin then returns', async () => {
-  const model = await loadCharacter()
-  model.updateMatrixWorld(true)
-  const rightRest = point(model, 'hand.R')
-  const library = createSignLibrary(model)
-  library.thank_you.apply(.9)
-  const right = point(model, 'hand.R')
-  assert.ok(right.y > rightRest.y + .4, 'right hand lifts toward the face')
-  assert.ok(right.x > rightRest.x + .2, 'right hand moves inward to the chin')
-  assert.ok(right.z > .3, 'right hand stays in front of the body')
-  library.thank_you.apply(THANK_YOU_DURATION)
-  assert.ok(point(model, 'hand.R').distanceTo(rightRest) < 1e-4)
-})
-
-test('please circles the right palm on the chest', async () => {
-  const model = await loadCharacter()
-  model.updateMatrixWorld(true)
-  const rightRest = point(model, 'hand.R')
-  const library = createSignLibrary(model)
-  library.please.apply(.7)
-  const start = point(model, 'hand.R')
-  assert.ok(start.x < -.7, 'the first move lifts from the side instead of snapping to the chest')
-  library.please.apply(1.8)
-  const a = point(model, 'hand.R')
-  const tip = point(model, 'middle.03.R')
-  library.please.apply(3.2)
-  const b = point(model, 'hand.R')
-  assert.ok(a.y > rightRest.y + .25, 'right hand rises to the chest')
-  assert.ok(a.y < 3.35, 'the palm stays under the neck')
-  assert.ok(b.y < 3.35, 'the circle stays on the chest')
-  assert.ok(tip.y < 3.65, 'the fingers stay under the neck')
-  assert.ok(Math.abs(a.x) < .45, 'right palm stays near the chest center')
-  assert.ok(a.distanceTo(b) > .08, 'the palm moves in a circle')
-  library.please.apply(PLEASE_DURATION)
-  assert.ok(point(model, 'hand.R').distanceTo(rightRest) < 1e-4)
-})
-
-test('help rests a thumbs-up on an open left palm, then lifts once', async () => {
-  const model = await loadCharacter()
-  model.updateMatrixWorld(true)
-  const leftRest = point(model, 'hand.L')
-  const rightRest = point(model, 'hand.R')
-  const library = createSignLibrary(model)
-  library.help.idle()
-  const idleIndex = point(model, 'index.03.R').distanceTo(point(model, 'hand.R'))
-  library.help.reset()
-  const openIndex = point(model, 'index.03.R').distanceTo(point(model, 'hand.R'))
-  assert.ok(idleIndex < openIndex - .08, 'idle hands rest as fists')
-  library.help.apply(1.25)
-  const left = point(model, 'hand.L')
-  const right = point(model, 'hand.R')
-  const thumb = point(model, PropertyBinding.sanitizeNodeName('thumb.03.R')).sub(point(model, PropertyBinding.sanitizeNodeName('thumb.01.R'))).normalize()
-  assert.ok(left.z > leftRest.z + .15, 'left palm faces up under the right hand')
-  assert.ok(right.y > left.y - .02, 'thumbs-up sits on the open palm')
-  assert.ok(thumb.y > .75, 'right thumb points up')
-  library.help.apply(1.75)
-  assert.ok(point(model, 'hand.R').y > right.y + .12, 'right hand raises once')
-  assert.ok(point(model, 'hand.R').y < 3.7, 'the lift stays under the neck')
-  library.help.apply(2.3)
-  assert.ok(Math.abs(point(model, 'hand.R').y - right.y) < .12, 'right hand comes back down')
-  library.help.apply(HELP_DURATION)
-  assert.ok(point(model, 'hand.L').distanceTo(leftRest) < 1e-4)
-  assert.ok(point(model, 'hand.R').distanceTo(rightRest) < 1e-4)
 })
 
 test('medicine, cough and toothache are signed with the left hand', async () => {
