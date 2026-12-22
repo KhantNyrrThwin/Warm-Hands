@@ -57,6 +57,10 @@ def extract_glosses(zip_path: Path | None = None) -> Path:
 
 def ensure_assets(wlasl_zip: Path | None = None) -> None:
     extract_glosses(wlasl_zip)
+    ensure_landmark_assets()
+
+
+def ensure_landmark_assets() -> None:
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     _download(HAND_MODEL_URL, HAND_MODEL_PATH)
     _download(POSE_MODEL_URL, POSE_MODEL_PATH)

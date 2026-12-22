@@ -12,7 +12,7 @@ export type HandShape = {
 }
 
 const digits: Digit[] = ['thumb', 'index', 'middle', 'ring', 'pinky']
-const limits = [1.4, 1.65, 1.2] as const
+const limits = [Math.PI / 2, 1.65, 1.2] as const
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, Number.isFinite(x) ? x : 0))
 const angles = (curl: JointCurl | undefined): readonly number[] =>
   typeof curl === 'number' ? [1.25, 1.45, .9].map((x) => x * clamp(curl, 0, 1)) : curl ?? [0, 0, 0]
@@ -26,7 +26,7 @@ export const HAND_SHAPES = {
 
 /** Applies offsets AFTER the arm solver has restored its base pose. */
 export function createHandArticulation(model: Object3D) {
-  const joints = (['L', 'R'] as const).map((side) => ({
+  const joints = (['R', 'L'] as const).map((side) => ({
     side,
     fingers: digits.map((digit) => ({
       digit,
@@ -40,7 +40,7 @@ export function createHandArticulation(model: Object3D) {
   }))
   const x = new Vector3(1, 0, 0), y = new Vector3(0, 1, 0), z = new Vector3(0, 0, 1)
   return {
-    apply(side: 'L' | 'R', a: HandShape = {}, b: HandShape = a, blend = 0) {
+    apply(side: 'R' | 'L', a: HandShape = {}, b: HandShape = a, blend = 0) {
       const hand = joints.find((h) => h.side === side)!
       const t = clamp(blend, 0, 1)
       const lerp = (start: number, end: number) => start + (end - start) * t
@@ -52,7 +52,7 @@ export function createHandArticulation(model: Object3D) {
           const opposition = lerp(clamp(a.thumbOpposition ?? 0, 0, 1), clamp(b.thumbOpposition ?? 0, 0, 1))
           bones[0].quaternion.multiply(new Quaternion().setFromAxisAngle(y, opposition * (side === 'L' ? -.8 : .8)))
         }
-        bones.forEach((bone, i) => bone.quaternion.multiply(new Quaternion().setFromAxisAngle(x, lerp(clamp(ca[i], 0, limits[i]), clamp(cb[i], 0, limits[i])))))
+        bones.forEach((bone, i) => bone.quaternion.multiply(new Quaternion().setFromAxisAngle(x, -lerp(clamp(ca[i], 0, limits[i]), clamp(cb[i], 0, limits[i])))))
       }
       model.updateMatrixWorld(true)
     },
